@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>For Terrice</title>
-<meta name="claude:search" content="A personal gift page for a mother-in-law named Terrice. It opens on a wrapped present that you tap to unwrap, then a handwritten-style letter types itself out, followed by four chapters of photos and a short video with warm captions. Dark plum and gold, large serif type, one big button at a time. Like a digital greeting card, memory-lane slideshow or tribute page.">
+<meta name="claude:search" content="A personal gift page for a mother-in-law named Terrice. It opens on a wrapped present that you tap to unwrap, then a handwritten-style letter types itself out, followed by four chapters of photos and a short video with warm captions. Dark plum and gold, large serif type, one big button at a time. Soft original piano music fades in once it is opened, with a mute button. Like a digital greeting card, memory-lane slideshow or tribute page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
@@ -221,6 +221,18 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   </div>
 </section>
 
+<audio id="bgm" src="music.mp3" loop preload="auto"></audio>
+<button id="mute" aria-label="Turn the music off">&#9835;</button>
+<style>
+#mute{position:fixed;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));
+  z-index:55;width:42px;height:42px;border-radius:50%;background:rgba(18,10,13,.55);
+  border:1px solid rgba(224,178,101,.42);color:var(--gold-lite);font-size:17px;line-height:1;
+  opacity:0;pointer-events:none;transition:opacity .6s,transform .15s}
+#mute.on{opacity:.75;pointer-events:auto}
+#mute:active{transform:scale(.9)}
+#mute.off{color:rgba(250,243,232,.4)}
+</style>
+
 <canvas id="fx"></canvas>
 <style>#fx{position:fixed;inset:0;pointer-events:none;z-index:60}</style>
 
@@ -250,6 +262,33 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   }
   function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
 
+  /* ---- background music: starts on her first tap, never before ---- */
+  var bgm=document.getElementById('bgm'),muteBtn=document.getElementById('mute');
+  var FULL=0.55, DUCK=0.07, wanted=FULL, fadeTimer=null, musicOn=false;
+  function fadeTo(target,ms){
+    if(!bgm)return;
+    clearInterval(fadeTimer);
+    var from=bgm.volume,steps=Math.max(1,Math.round(ms/50)),i=0;
+    fadeTimer=setInterval(function(){
+      i++;bgm.volume=Math.min(1,Math.max(0,from+(target-from)*(i/steps)));
+      if(i>=steps)clearInterval(fadeTimer);
+    },50);
+  }
+  function startMusic(){
+    if(musicOn||!bgm)return;
+    musicOn=true;bgm.volume=0;
+    bgm.play().then(function(){
+      muteBtn.classList.add('on');fadeTo(wanted,2600);
+    }).catch(function(){ musicOn=false; });
+  }
+  muteBtn.addEventListener('click',function(){
+    if(bgm.paused){bgm.play().catch(function(){});muteBtn.classList.remove('off');
+      muteBtn.setAttribute('aria-label','Turn the music off');fadeTo(wanted,700);}
+    else{fadeTo(0,500);muteBtn.classList.add('off');
+      muteBtn.setAttribute('aria-label','Turn the music on');
+      setTimeout(function(){if(muteBtn.classList.contains('off'))bgm.pause()},600);}
+  });
+
   function go(n){
     if(n===at||n<0||n>=scenes.length)return;
     var from=scenes[at],to=scenes[n];at=n;
@@ -268,7 +307,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 
   document.addEventListener('click',function(e){
     var b=e.target.closest('[data-go]');if(!b)return;
-    buzz(12);
+    buzz(12);startMusic();
     if(at===0&&!reduce)burst(130);
     go(parseInt(b.dataset.go,10));
   });
@@ -320,6 +359,8 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   snd.addEventListener('click',function(){
     vid.muted=!vid.muted;
     snd.innerHTML=vid.muted?'🔈 Tap for sound':'🔊 Sound on';
+    wanted=vid.muted?FULL:DUCK;
+    if(!bgm.paused)fadeTo(wanted,650);
     vid.play().catch(function(){});
   });
 
